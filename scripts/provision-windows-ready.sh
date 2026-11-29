@@ -29,7 +29,7 @@ python3 - <<'PY' | ssh \
 
     ansible-playbook \
       -i "provisioned-windows," \
-      /home/bardfox/ansible-provisioning/windows-ready.yml \
+      /home/bardfox/ansible-provisioning/windows-domain.yml \
       -e "@$varsfile"
   '
 import json
@@ -42,6 +42,8 @@ print(json.dumps({
     "ansible_port": 5985,
     "ansible_winrm_transport": "ntlm",
     "ansible_winrm_message_encryption": "always",
+    "ad_join_user": os.environ["AD_JOIN_USER"],
+    "ad_join_password": os.environ["AD_JOIN_PASSWORD"],
     "ansible_password": os.environ["WINDOWS_ADMIN_PASSWORD"]
 }))
 PY

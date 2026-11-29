@@ -36,7 +36,7 @@ stages:
       inputs:
         azureSubscription: 'Azure-Terraform-State'
         KeyVaultName: 'kv-vmware-iac-247'
-        SecretsFilter: 'VSPHERE-USER,VSPHERE-PASSWORD,WINDOWS-ADMIN-PASSWORD,JIRA-API-TOKEN'
+        SecretsFilter: 'VSPHERE-USER,VSPHERE-PASSWORD,WINDOWS-ADMIN-PASSWORD,JIRA-API-TOKEN,AD-JOIN-USER,AD-JOIN-PASSWORD'
         RunAsPreJob: false
 
     - task: AzureCLI@2
@@ -66,6 +66,8 @@ stages:
       env:
         VM_IP: $(PROVISIONED_VM_IP)
         WINDOWS_ADMIN_PASSWORD: $(WINDOWS-ADMIN-PASSWORD)
+        AD_JOIN_USER: $(AD-JOIN-USER)
+        AD_JOIN_PASSWORD: $(AD-JOIN-PASSWORD)
 
     - task: Bash@3
       displayName: 'VMware - Register Debian SSH host key'
