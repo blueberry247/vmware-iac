@@ -1,2 +1,3 @@
 Check that the VM powers on.
-DNS NAME CHECK ON VM 
+DNS NAME CHECK ON VM
+Check that the VM has the expected IP address
