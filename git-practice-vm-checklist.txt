@@ -3,3 +3,4 @@ DNS NAME CHECK ON VM
 Check that the VM has the expected IP address
 Verify that the VM’s fully qualified domain name resolves to its expected IP address.
 Verify that the VM can reach its default gateway.
+looking at what will be changed 
