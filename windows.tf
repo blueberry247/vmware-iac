@@ -15,7 +15,7 @@
 #
 # The Windows golden template and datastore remain available
 # for future Terraform deployments.
-#
+# Terraform configuration for Windows virtual machines. 
 # ============================================================
 
 
