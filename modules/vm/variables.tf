@@ -23,6 +23,12 @@ variable "resource_pool_id" {
   type        = string
 }
 
+variable "host_system_id" {
+  description = "Host attached to the local datastore for a new VM"
+  type        = string
+  default     = null
+}
+
 variable "datastore_id" {
   description = "vSphere datastore ID"
   type        = string

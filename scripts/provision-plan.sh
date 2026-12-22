@@ -75,6 +75,22 @@ fi
 
 if [ "$PLAN_EXIT_CODE" -eq 2 ]; then
 
+  # A missing VM in an old Jira state must not be silently recreated.
+  # Refuse replacements, edits and unrelated managed resources as well.
+  terraform show -json tfplan | python3 -c '
+import json, os, sys
+plan = json.load(sys.stdin)
+changes = [r for r in plan.get("resource_changes", [])
+           if r["mode"] == "managed" and r["change"]["actions"] != ["no-op"]]
+drift = [r for r in plan.get("resource_drift", []) if r["mode"] == "managed"]
+if drift or len(changes) != 1 or (
+    changes[0]["address"] != "module.vm.vsphere_virtual_machine.vm"
+    or changes[0]["change"]["actions"] != ["create"]
+    or changes[0]["change"]["after"]["name"] != os.environ["TF_VAR_vm_name"]
+):
+    sys.exit("Provisioning blocked: reconcile existing state or unexpected changes before applying.")
+'
+
   echo "Encrypting Terraform plan..."
 
   # Ensure an encryption passphrase is available

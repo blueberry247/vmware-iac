@@ -11,7 +11,6 @@ echo "===================================="
 : "${GOVC_URL:?Missing vCenter server}"
 : "${GOVC_USERNAME:?Missing vCenter username}"
 : "${GOVC_PASSWORD:?Missing vCenter password}"
-: "${GOVC_GUEST_LOGIN:?Missing Debian guest credentials}"
 
 # Ensure vCenter certificate verification stays enabled.
 unset GOVC_INSECURE
@@ -27,21 +26,27 @@ trap 'rm -f "$HOST_KEY_FILE"' EXIT
 
 echo "Retrieving SSH host key for $VM_NAME"
 
-# Download the public host key through VMware Guest Operations.
+# Read the public key that guest-hostkey.service publishes after cloud-init.
 # Retry while the newly provisioned VM finishes starting.
 downloaded=false
 
 for attempt in $(seq 1 12); do
-  if "$GOVC" guest.download \
-    -f \
-    -vm="$VM_NAME" \
-    /etc/ssh/ssh_host_ed25519_key.pub \
-    "$HOST_KEY_FILE"; then
+  if "$GOVC" vm.info -persist-session=false -e -json "$VM_NAME" | python3 -c '
+import json, sys
+doc = json.load(sys.stdin)
+vm, = doc.get("virtualMachines", doc.get("VirtualMachines", []))
+cfg = vm.get("config", vm.get("Config", {}))
+keys = [x.get("value", x.get("Value")) for x in cfg.get("extraConfig", cfg.get("ExtraConfig", []))
+        if x.get("key", x.get("Key")) == "guestinfo.lab.hostkey"]
+if len(keys) != 1 or not keys[0].startswith("ssh-ed25519 ") or "\n" in keys[0]:
+    sys.exit(1)
+print(keys[0])
+' > "$HOST_KEY_FILE"; then
     downloaded=true
     break
   fi
 
-  echo "Waiting for VMware Guest Operations ($attempt/12)"
+  echo "Waiting for verified VMware guest key ($attempt/12)"
   rm -f "$HOST_KEY_FILE"
   sleep 10
 done
@@ -63,14 +68,14 @@ scp \
   -o BatchMode=yes \
   -o StrictHostKeyChecking=yes \
   "$HOST_KEY_FILE" \
-  "bardfox@192.168.1.113:$REMOTE_FILE"
+  "${ANSIBLE_CONTROLLER:-bardfox@ansible-01}:$REMOTE_FILE"
 
 echo "Registering SSH host key on ANSIBLE-01"
 
 ssh \
   -o BatchMode=yes \
   -o StrictHostKeyChecking=yes \
-  bardfox@192.168.1.113 \
+  "${ANSIBLE_CONTROLLER:-bardfox@ansible-01}" \
   "bash -s -- '$VM_IP' '$BUILD_ID'" <<'REMOTE'
 set -euo pipefail
 umask 077

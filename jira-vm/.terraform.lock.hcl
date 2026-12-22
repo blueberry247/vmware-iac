@@ -5,6 +5,7 @@ provider "registry.terraform.io/vmware/vsphere" {
   version     = "2.17.1"
   constraints = "~> 2.0"
   hashes = [
+    "h1:hA09gZI8JhXsN+flJic3rnzEgsZSW+YR9EN7Llr+S0k=",
     "h1:l0aKirYQ9rkNwGZlp9ldkEJJs8APhgjBxdyWd63jyIA=",
     "zh:0617e9e7ee68e7fa9a91a0a8616e5f33e766568c14f71e963716b1ac6c0af21e",
     "zh:07cb27318ef6eb9bcf71a29e85e715d165f43c87c5121cacf940c5a34e882d2c",

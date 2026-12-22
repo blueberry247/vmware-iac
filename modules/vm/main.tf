@@ -69,6 +69,7 @@ resource "vsphere_virtual_machine" "vm" {
   # in the parent Terraform configuration.
   #
   resource_pool_id = var.resource_pool_id
+  host_system_id   = var.host_system_id
 
 
   # ----------------------------------------------------------
@@ -77,14 +78,8 @@ resource "vsphere_virtual_machine" "vm" {
   #
   # Determines where the virtual machine files are stored.
   #
-  # Debian:
-  #   vsanDatastore
-  #
-  # Windows:
-  #   Esxi-1-142GB
-  #
-  # The parent Terraform configuration automatically
-  # selects the correct datastore.
+  # New deployments use a local datastore. Resize uses the
+  # live VM datastore returned by the refresh-only plan.
   #
   datastore_id = var.datastore_id
 
@@ -216,11 +211,9 @@ resource "vsphere_virtual_machine" "vm" {
   # VM FIRMWARE
   # ----------------------------------------------------------
   #
-  # Use EFI firmware rather than legacy BIOS.
+  # Match the boot mode of each source template.
   #
-  # The golden templates must support EFI.
-  #
-  firmware = "efi"
+  firmware = var.vm_os == "Debian 13" ? "bios" : "efi"
 
 
   # ----------------------------------------------------------
@@ -428,6 +421,11 @@ resource "vsphere_virtual_machine" "vm" {
 
       "guestinfo.userdata" = base64encode(
         format("#cloud-config\n%s", yamlencode({
+          runcmd = [
+            ["sed", "-i", "s/After=cloud-final.service/After=cloud-init-network.service/", "/etc/systemd/system/guest-hostkey.service"],
+            ["systemctl", "daemon-reload"],
+            ["systemctl", "start", "guest-hostkey.service"]
+          ]
           users = [
             "default",
             {

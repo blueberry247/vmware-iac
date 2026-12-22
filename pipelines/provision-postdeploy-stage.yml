@@ -82,7 +82,6 @@ stages:
         GOVC_URL: $(VSPHERE_SERVER)
         GOVC_USERNAME: $(VSPHERE-USER)
         GOVC_PASSWORD: $(VSPHERE-PASSWORD)
-        GOVC_GUEST_LOGIN: $(DEBIAN_GUEST_LOGIN)
 
     - task: Bash@3
       displayName: 'Ansible - Verify Debian 13 readiness'

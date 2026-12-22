@@ -17,7 +17,7 @@ echo "Connecting to ANSIBLE-01..."
 python3 - <<'PY' | ssh \
   -o BatchMode=yes \
   -o StrictHostKeyChecking=yes \
-  bardfox@192.168.1.113 '
+  "${ANSIBLE_CONTROLLER:-bardfox@ansible-01}" '
     set -eu
     umask 077
 

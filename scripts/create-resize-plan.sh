@@ -25,7 +25,7 @@ export TF_VAR_vm_hostname TF_VAR_vm_network
 
 if terraform state list | grep -Fxq 'data.vsphere_virtual_machine.windows_template[0]'; then
   export TF_VAR_vm_os='Windows Server 2022'
-elif terraform state list | grep -Fxq 'data.vsphere_virtual_machine.template'; then
+elif terraform state list | grep -Fxq -e 'data.vsphere_virtual_machine.template' -e 'data.vsphere_virtual_machine.template[0]'; then
   export TF_VAR_vm_os='Debian 13'
 else
   echo 'ERROR: Cannot determine Windows/Debian template from Terraform state' >&2

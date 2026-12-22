@@ -12,7 +12,7 @@ echo "Target Debian VM: $VM_IP"
 python3 - <<'PY' | ssh \
   -o BatchMode=yes \
   -o StrictHostKeyChecking=yes \
-  bardfox@192.168.1.113 '
+  "${ANSIBLE_CONTROLLER:-bardfox@ansible-01}" '
     set -eu
     umask 077
 

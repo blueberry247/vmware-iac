@@ -32,7 +32,7 @@ provider "vsphere" {
   user                 = var.vsphere_user
   password             = var.vsphere_password
   vsphere_server       = var.vsphere_server
-  allow_unverified_ssl = true
+  allow_unverified_ssl = false
 }
 
 # ============================================================
@@ -49,7 +49,12 @@ data "vsphere_compute_cluster" "cluster" {
 }
 
 data "vsphere_datastore" "datastore" {
-  name          = "vsanDatastore"
+  name          = var.vm_datastore
+  datacenter_id = data.vsphere_datacenter.dc.id
+}
+
+data "vsphere_host" "local" {
+  name          = local.storage_hosts[var.vm_datastore]
   datacenter_id = data.vsphere_datacenter.dc.id
 }
 
@@ -59,6 +64,7 @@ data "vsphere_network" "network" {
 }
 
 data "vsphere_virtual_machine" "template" {
+  count         = local.is_windows ? 0 : 1
   name          = "DEBIAN13-CLOUDINIT-TEMPLATE-V2"
   datacenter_id = data.vsphere_datacenter.dc.id
 }
@@ -91,15 +97,6 @@ data "vsphere_virtual_machine" "windows_template" {
 
 }
 
-# ============================================================
-# Windows Server 2022 Datastore
-# ============================================================
-
-data "vsphere_datastore" "windows_datastore" {
-  count         = var.vm_os == "Windows Server 2022" ? 1 : 0
-  name          = "Esxi-1-142GB"
-  datacenter_id = data.vsphere_datacenter.dc.id
-}
 
 
 # ============================================================
@@ -121,6 +118,7 @@ module "vm" {
 
   # Existing vSphere infrastructure
   resource_pool_id = data.vsphere_compute_cluster.cluster.resource_pool_id
+  host_system_id   = var.vm_datastore_id == null ? data.vsphere_host.local.id : null
   datastore_id     = local.selected_datastore_id
   network_id       = data.vsphere_network.network.id
 
@@ -138,17 +136,18 @@ module "vm" {
 # ============================================================
 
 locals {
+  storage_hosts = {
+    "ESXi-01-Local-DS01" = "esxi-1.blue.local"
+    "ESXi-02-Local-DS01" = "esxi-2.blue.local"
+    "ESXi-03-Local-DS01" = "esxi-3.blue.local"
+  }
   is_windows = var.vm_os == "Windows Server 2022"
 
   # Select the correct VMware template
   selected_template = local.is_windows ? (
     data.vsphere_virtual_machine.windows_template[0]
-  ) : data.vsphere_virtual_machine.template
+  ) : data.vsphere_virtual_machine.template[0]
 
   # Select the correct datastore
-  selected_datastore_id = var.vm_datastore_id != null ? var.vm_datastore_id : (
-    local.is_windows ? (
-      data.vsphere_datastore.windows_datastore[0].id
-    ) : data.vsphere_datastore.datastore.id
-  )
+  selected_datastore_id = coalesce(var.vm_datastore_id, data.vsphere_datastore.datastore.id)
 }

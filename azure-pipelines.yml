@@ -35,6 +35,7 @@ parameters:
   default: 'NESTED-MGMT'
 
 trigger: none
+pr: none
 pool:
   name: VMware-Lab
 variables:

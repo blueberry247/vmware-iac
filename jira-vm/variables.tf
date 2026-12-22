@@ -48,6 +48,12 @@ variable "vm_network" {
   type        = string
 }
 
+variable "vm_datastore" {
+  description = "Local datastore for new Jira requests"
+  type        = string
+  default     = "ESXi-03-Local-DS01"
+}
+
 variable "vm_datastore_id" {
   description = "Existing vSphere datastore ID to preserve during a resize"
   type        = string
