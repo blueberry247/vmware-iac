@@ -92,6 +92,21 @@ stages:
       env:
         VM_IP: $(PROVISIONED_VM_IP)
 
+    - task: AzureCLI@2
+      displayName: 'Debian - Enroll labadmin using the dedicated Key Vault'
+      condition: and(succeeded(), eq('${{ parameters.request.vm_os }}', 'Debian 13'))
+      inputs:
+        azureSubscription: 'Azure-Terraform-State'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -eu
+          /opt/lab-vault/bin/python "$(Build.SourcesDirectory)/scripts/enroll-debian-admin.py"
+      env:
+        VM_NAME: ${{ parameters.request.vm_name }}
+        VM_IP: $(PROVISIONED_VM_IP)
+        VM_UUID: $(PROVISIONED_VM_UUID)
+
     - task: Bash@3
       displayName: 'Update Jira with VM details'
       condition: succeeded()

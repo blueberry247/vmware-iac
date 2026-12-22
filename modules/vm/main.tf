@@ -409,7 +409,7 @@ resource "vsphere_virtual_machine" "vm" {
     # VMware guest metadata
     {
       "guestinfo.metadata" = base64encode(yamlencode({
-        "instance-id"    = lower(var.vm_name)
+        "instance-id"    = "${lower(var.vm_name)}-admin-v1"
         "local-hostname" = var.vm_hostname
       }))
 
@@ -421,10 +421,20 @@ resource "vsphere_virtual_machine" "vm" {
 
       "guestinfo.userdata" = base64encode(
         format("#cloud-config\n%s", yamlencode({
+          ssh_deletekeys = false
+          write_files = [
+            for script in ["setup-labadmin", "enroll-labadmin"] : {
+              path        = "/usr/local/sbin/${script}"
+              permissions = "0700"
+              owner       = "root:root"
+              content     = replace(file("${path.module}/${script}"), "\r\n", "\n")
+            }
+          ]
           runcmd = [
             ["sed", "-i", "s/After=cloud-final.service/After=cloud-init-network.service/", "/etc/systemd/system/guest-hostkey.service"],
             ["systemctl", "daemon-reload"],
-            ["systemctl", "start", "guest-hostkey.service"]
+            ["systemctl", "start", "guest-hostkey.service"],
+            ["/usr/local/sbin/setup-labadmin"]
           ]
           users = [
             "default",
