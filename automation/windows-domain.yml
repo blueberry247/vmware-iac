@@ -1,0 +1,25 @@
+---
+- import_playbook: windows-ready.yml
+
+- name: Join provisioned Windows server to blue.local
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Use the lab domain controller for DNS
+      ansible.windows.win_dns_client:
+        adapter_names: '*'
+        dns_servers: [192.168.1.111]
+    - name: Join the domain and reboot if necessary
+      microsoft.ad.membership:
+        dns_domain_name: blue.local
+        domain_admin_user: "{{ ad_join_user }}"
+        domain_admin_password: "{{ ad_join_password }}"
+        state: domain
+        reboot: true
+      no_log: true
+    - name: Confirm membership after reboot
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          $system = Get-CimInstance Win32_ComputerSystem
+          if (!$system.PartOfDomain -or $system.Domain -ne 'blue.local') { throw 'Domain join failed' }
