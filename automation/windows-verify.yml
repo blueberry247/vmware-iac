@@ -1,0 +1,19 @@
+---
+- import_playbook: windows-ready.yml
+
+- name: Verify domain membership on the current DHCP lease
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Confirm reboot and domain secure channel
+      ansible.windows.win_powershell:
+        parameters:
+          PreviousBoot: "{{ previous_boot }}"
+        script: |
+          param([string]$PreviousBoot)
+          $Ansible.Changed = $false
+          $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToFileTimeUtc().ToString()
+          if ($boot -eq $PreviousBoot) { throw 'Restart still pending' }
+          $system = Get-CimInstance Win32_ComputerSystem
+          if (!$system.PartOfDomain -or $system.Domain -ne 'blue.local') { throw 'Domain join failed' }
+          if (!(Test-ComputerSecureChannel)) { throw 'Domain secure channel unavailable' }

@@ -56,6 +56,7 @@ stages:
       env:
         TF_WORKING_DIR: $(terraformDirectory)
         TF_VAR_vm_name: ${{ parameters.request.vm_name }}
+        VM_OS: ${{ parameters.request.vm_os }}
 
     - task: Bash@3
       displayName: 'Ansible - Configure Windows Server 2022'
@@ -64,7 +65,12 @@ stages:
         targetType: filePath
         filePath: '$(Build.SourcesDirectory)/scripts/provision-windows-ready.sh'
       env:
-        VM_IP: $(PROVISIONED_VM_IP)
+        VM_UUID: $(PROVISIONED_VM_UUID)
+        VM_NAME: ${{ parameters.request.vm_name }}
+        VM_HOSTNAME: ${{ parameters.request.vm_hostname }}
+        GOVC_URL: $(VSPHERE_SERVER)
+        GOVC_USERNAME: $(VSPHERE-USER)
+        GOVC_PASSWORD: $(VSPHERE-PASSWORD)
         WINDOWS_ADMIN_PASSWORD: $(WINDOWS-ADMIN-PASSWORD)
         AD_JOIN_USER: $(AD-JOIN-USER)
         AD_JOIN_PASSWORD: $(AD-JOIN-PASSWORD)

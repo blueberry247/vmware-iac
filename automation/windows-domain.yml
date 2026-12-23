@@ -9,17 +9,33 @@
       ansible.windows.win_dns_client:
         adapter_names: '*'
         dns_servers: [192.168.1.111]
-    - name: Join the domain and reboot if necessary
+    - name: Join the domain
       microsoft.ad.membership:
         dns_domain_name: blue.local
         domain_admin_user: "{{ ad_join_user }}"
         domain_admin_password: "{{ ad_join_password }}"
         state: domain
-        reboot: true
+        reboot: false
+      register: membership
       no_log: true
-    - name: Confirm membership after reboot
-      ansible.windows.win_powershell:
-        script: |
-          $Ansible.Changed = $false
-          $system = Get-CimInstance Win32_ComputerSystem
-          if (!$system.PartOfDomain -or $system.Domain -ne 'blue.local') { throw 'Domain join failed' }
+    # WinRM cannot follow a DHCP change across a reboot. Let the pipeline
+    # rediscover the guest through vCenter and verify a different boot time.
+    - name: Schedule restart if required
+      when: membership.reboot_required
+      block:
+        - name: Record boot time before restart
+          ansible.windows.win_powershell:
+            script: |
+              $Ansible.Changed = $false
+              (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToFileTimeUtc().ToString()
+          register: boot
+        - name: Return boot time through the controller's private job directory
+          ansible.builtin.copy:
+            content: "{{ boot.output[0] }}"
+            dest: "{{ boot_file }}"
+            mode: '0600'
+          delegate_to: localhost
+          vars:
+            ansible_connection: local
+        - name: Allow WinRM to return before restarting
+          ansible.windows.win_command: shutdown.exe /r /t 15 /d p:2:4
