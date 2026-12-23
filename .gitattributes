@@ -4,4 +4,4 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 *.sh text eol=lf
-modules/vm/*-labadmin text eol=lf
+modules/vm/*-bradfox text eol=lf

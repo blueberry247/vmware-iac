@@ -1,0 +1,15 @@
+#!/bin/bash
+# One-time enrollment for a cloud-init-created locked account. Never reset a password.
+set -euo pipefail
+umask 077
+exec 9>/run/bradfox-enroll.lock
+flock -x 9
+[[ $# == 0 && $(id -u) == 0 ]]
+[[ ! -e /var/lib/bradfox-enrolled ]]
+[[ $(passwd -S bradfox | awk '{print $2}') == L ]]
+IFS= read -r password
+[[ -n $password && $password != *$'\r'* ]]
+printf 'bradfox:%s\n' "$password" | chpasswd
+unset password
+touch /var/lib/bradfox-enrolled
+rm -f /etc/sudoers.d/90-bradfox-enroll

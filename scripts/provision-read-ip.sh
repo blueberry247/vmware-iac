@@ -20,6 +20,3 @@ except (ValueError, AssertionError):
 PYIP
 echo "VM IP Address: $VM_IP"
 echo "##vso[task.setvariable variable=PROVISIONED_VM_IP]$VM_IP"
-VM_UUID=$(terraform output -raw vm_uuid)
-[[ "$VM_UUID" =~ ^[a-fA-F0-9-]{36}$ ]] || exit 1
-echo "##vso[task.setvariable variable=PROVISIONED_VM_UUID]$VM_UUID"

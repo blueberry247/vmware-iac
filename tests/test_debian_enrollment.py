@@ -1,61 +1,56 @@
+import os
 import runpy
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+enroll = runpy.run_path(str(ROOT / "scripts/enroll-debian-admin.py"))["enroll"]
 
 
 class EnrollmentTest(unittest.TestCase):
-    def setUp(self):
-        class NotFound(Exception):
-            pass
-        modules = {
-            "azure.core.exceptions": SimpleNamespace(ResourceNotFoundError=NotFound),
-            "azure.identity": SimpleNamespace(AzureCliCredential=Mock()),
-            "azure.keyvault.secrets": SimpleNamespace(SecretClient=Mock()),
-        }
-        with patch.dict("sys.modules", modules):
-            self.enroll = runpy.run_path(str(Path(__file__).parents[1] / "scripts/enroll-debian-admin.py"))["enroll"]
-        self.vault = Mock()
-        self.uuid = "264ac301-22ad-4084-a633-f70625a11b61"
-        self.vault.get_secret.side_effect = NotFound()
-        self.vault.set_secret.side_effect = lambda name, value, tags: SimpleNamespace(value=value)
-
-    def invoke(self):
-        self.enroll(self.vault, "VM-TEST", self.uuid, "192.168.1.20", ["ssh", "controller"])
-
     @patch("subprocess.run")
-    def test_initial_password_only_on_stdin(self, run):
+    def test_secret_only_on_stdin_for_new_guest(self, run):
         run.side_effect = [SimpleNamespace(stdout=b"locked\n"), SimpleNamespace(stdout=b"")]
-        self.invoke()
-        name, password = self.vault.set_secret.call_args.args
-        self.assertEqual(name, "labadmin-vm-test")
-        self.assertEqual(self.vault.set_secret.call_args.kwargs["tags"]["vm-uuid"], self.uuid)
-        self.assertNotIn(password, str(run.call_args.args))
-        self.assertEqual(run.call_args.kwargs["input"], (password + "\n").encode())
+        with patch.dict(os.environ, DEBIAN_ADMIN_PASSWORD="test value!"):
+            enroll("192.168.1.20", ["ssh", "controller"])
+            self.assertNotIn("DEBIAN_ADMIN_PASSWORD", os.environ)
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            self.assertNotIn("test value!", str(call.args))
+            self.assertIn("StrictHostKeyChecking=yes", str(call.args))
+            self.assertIn("bardfox@192.168.1.20", str(call.args))
+        self.assertIn("enroll-bradfox", str(run.call_args.args))
+        self.assertEqual(run.call_args.kwargs["input"], b"test value!\n")
 
     @patch("subprocess.run")
     def test_no_password_reset(self, run):
-        self.vault.get_secret.side_effect = None
-        self.vault.get_secret.return_value.properties.tags = {"vm-uuid": self.uuid}
         run.return_value.stdout = b"done\n"
-        self.invoke()
-        self.vault.set_secret.assert_not_called()
+        with patch.dict(os.environ, DEBIAN_ADMIN_PASSWORD="new value"):
+            enroll("192.168.1.20", ["ssh", "controller"])
         self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.kwargs["input"], b"")
 
     @patch("subprocess.run")
-    def test_missing_secret_on_existing_guest(self, run):
-        run.return_value.stdout = b"done\n"
-        with self.assertRaises(RuntimeError):
-            self.invoke()
-        self.vault.set_secret.assert_not_called()
+    def test_invalid_password_fails_before_ssh(self, run):
+        for value in ("", "$(DEBIAN_ADMIN_PASSWORD)", "one\nanother", "one\rtwo"):
+            with patch.dict(os.environ, DEBIAN_ADMIN_PASSWORD=value), self.assertRaises(ValueError):
+                enroll("192.168.1.20", ["ssh", "controller"])
+        run.assert_not_called()
 
     @patch("subprocess.run")
-    def test_retry_uses_saved_password(self, run):
-        self.vault.get_secret.side_effect = None
-        self.vault.get_secret.return_value.properties.tags = {"vm-uuid": self.uuid}
-        self.vault.get_secret.return_value.value = "a" * 32
-        run.side_effect = [SimpleNamespace(stdout=b"locked\n"), SimpleNamespace(stdout=b"")]
-        self.invoke()
-        self.vault.set_secret.assert_not_called()
-        self.assertEqual(run.call_args.kwargs["input"], b"a" * 32 + b"\n")
+    def test_unknown_guest_never_receives_password(self, run):
+        run.return_value.stdout = b"unknown\n"
+        with patch.dict(os.environ, DEBIAN_ADMIN_PASSWORD="example"), self.assertRaises(RuntimeError):
+            enroll("192.168.1.20", ["ssh", "controller"])
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.kwargs["input"], b"")
+
+    def test_password_only_mapped_in_debian_step(self):
+        text = (ROOT / "pipelines/provision-postdeploy-stage.yml").read_text()
+        steps = [step for step in text.split("    - task:") if "$(DEBIAN_ADMIN_PASSWORD)" in step]
+        self.assertEqual(len(steps), 1)
+        self.assertIn("enroll-debian-admin.py", steps[0])
+        self.assertIn("Debian 13", steps[0])
+        self.assertNotIn("LAB_VAULT", text)

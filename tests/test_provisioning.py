@@ -30,15 +30,13 @@ class ProvisioningRefactorTests(unittest.TestCase):
             'Provisioned automatically by Azure DevOps / Terraform.',
         ])
 
-    def test_debian_jira_comment_links_to_vm_secret_without_credentials(self):
+    def test_debian_jira_comment_has_login_without_vault_or_password(self):
         env = {
             'JIRA_BASE_URL': 'https://example.atlassian.net', 'JIRA_EMAIL': 'test@example.org',
             'JIRA_API_TOKEN': 'fake-token', 'JIRA_ISSUE_KEY': 'IT-100',
             'VM_NAME_PARAMETER': 'TF-VM-102', 'VM_HOSTNAME': 'different-hostname',
             'PROVISIONED_VM_IP': '192.168.1.93', 'VM_OS': 'Debian 13',
-            'VAULT_TENANT_ID': '11111111-1111-1111-1111-111111111111',
-            'VAULT_SUBSCRIPTION_ID': '22222222-2222-2222-2222-222222222222',
-            'PASSWORD': 'fake-password',
+            'DEBIAN_ADMIN_PASSWORD': 'fake-password',
         }
         with patch.dict('os.environ', env, clear=True), patch('urllib.request.urlopen') as send:
             send.return_value.__enter__.return_value.status = 201
@@ -47,23 +45,14 @@ class ProvisioningRefactorTests(unittest.TestCase):
         self.assertNotIn('fake-password', body)
         self.assertNotIn('fake-token', body)
         nodes = [p['content'][0] for p in json.loads(body)['body']['content']]
-        self.assertIn('Username: labadmin', [n['text'] for n in nodes])
-        self.assertIn('ssh labadmin@192.168.1.93', [n['text'] for n in nodes])
-        links = [m['attrs']['href'] for n in nodes for m in n.get('marks', []) if m['type'] == 'link']
-        vault = (
-            f"https://portal.azure.com/#@{env['VAULT_TENANT_ID']}/resource/"
-            f"subscriptions/{env['VAULT_SUBSCRIPTION_ID']}/resourceGroups/rg-terraform-state/"
-            "providers/Microsoft.KeyVault/vaults/kv-vmware-debian-247/secrets"
-        )
-        self.assertEqual(links, [f'{vault}/labadmin-tf-vm-102', vault])
+        self.assertIn('Username: bradfox', [n['text'] for n in nodes])
+        self.assertIn('ssh bradfox@192.168.1.93', [n['text'] for n in nodes])
+        self.assertNotIn('vault', body.lower())
+        self.assertNotIn('href', body)
 
-    def test_refuse_invalid_debian_link_or_command(self):
-        for name, ip, tenant in [('bad/name', '192.168.1.2', '1' * 32),
-                                 ('VM-1', '192.168.1.2; bad', '1' * 32),
-                                 ('VM-1', '192.168.1.2', '')]:
-            with self.assertRaises(ValueError):
-                self.comment.build_comment(name, 'host', ip, vm_os='Debian 13',
-                                           tenant_id=tenant, subscription_id='2' * 32)
+    def test_refuse_invalid_debian_command(self):
+        with self.assertRaises(ValueError):
+            self.comment.build_comment('VM-1', 'host', '192.168.1.2; bad', vm_os='Debian 13')
 
     def test_debian_stays_strict_about_host_keys(self):
         for filename in ('provision-register-debian-host-key.sh', 'provision-debian-ready.sh'):

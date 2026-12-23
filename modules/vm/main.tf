@@ -126,6 +126,9 @@ resource "vsphere_virtual_machine" "vm" {
   # ==========================================================
 
   lifecycle {
+    # Cloud-init user data is a first-boot configuration. Changing the login
+    # for new clones must not reconfigure existing VMs during a resize.
+    ignore_changes = [extra_config["guestinfo.userdata"]]
 
     # Windows Server 2022 requires an Administrator password
     precondition {
@@ -423,7 +426,7 @@ resource "vsphere_virtual_machine" "vm" {
         format("#cloud-config\n%s", yamlencode({
           ssh_deletekeys = false
           write_files = [
-            for script in ["setup-labadmin", "enroll-labadmin"] : {
+            for script in ["setup-bradfox", "enroll-bradfox"] : {
               path        = "/usr/local/sbin/${script}"
               permissions = "0700"
               owner       = "root:root"
@@ -434,7 +437,7 @@ resource "vsphere_virtual_machine" "vm" {
             ["sed", "-i", "s/After=cloud-final.service/After=cloud-init-network.service/", "/etc/systemd/system/guest-hostkey.service"],
             ["systemctl", "daemon-reload"],
             ["systemctl", "start", "guest-hostkey.service"],
-            ["/usr/local/sbin/setup-labadmin"]
+            ["/usr/local/sbin/setup-bradfox"]
           ]
           users = [
             "default",

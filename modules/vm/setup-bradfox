@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+if ! id bradfox >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -G sudo bradfox
+fi
+[[ $(id -u bradfox) -ge 1000 ]]
+usermod -aG sudo bradfox
+if ! grep -qx '# Managed bradfox SSH access' /etc/ssh/sshd_config; then
+    cat >> /etc/ssh/sshd_config <<'EOF'
+
+# Managed bradfox SSH access
+Match User bradfox
+    PasswordAuthentication yes
+EOF
+fi
+sshd -t
+systemctl reload ssh
+if [[ ! -e /var/lib/bradfox-enrolled && $(passwd -S bradfox | awk '{print $2}') == L ]]; then
+    echo 'bardfox ALL=(root) NOPASSWD: /usr/local/sbin/enroll-bradfox ""' >/etc/sudoers.d/90-bradfox-enroll
+    chmod 0440 /etc/sudoers.d/90-bradfox-enroll
+    visudo -cf /etc/sudoers.d/90-bradfox-enroll
+fi

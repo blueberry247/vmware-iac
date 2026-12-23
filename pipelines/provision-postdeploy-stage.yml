@@ -92,24 +92,17 @@ stages:
       env:
         VM_IP: $(PROVISIONED_VM_IP)
 
-    - task: AzureCLI@2
-      displayName: 'Debian - Enroll labadmin using the dedicated Key Vault'
+    - task: Bash@3
+      displayName: 'Debian - Initialize bradfox login'
       condition: and(succeeded(), eq('${{ parameters.request.vm_os }}', 'Debian 13'))
       inputs:
-        azureSubscription: 'Azure-Terraform-State'
-        scriptType: bash
-        scriptLocation: inlineScript
-        inlineScript: |
+        targetType: inline
+        script: |
           set -eu
-          /opt/lab-vault/bin/python "$(Build.SourcesDirectory)/scripts/enroll-debian-admin.py"
-          tenant=$(az account show --query tenantId -o tsv)
-          subscription=$(az account show --query id -o tsv)
-          echo "##vso[task.setvariable variable=LAB_VAULT_TENANT]$tenant"
-          echo "##vso[task.setvariable variable=LAB_VAULT_SUBSCRIPTION]$subscription"
+          exec python3 "$(Build.SourcesDirectory)/scripts/enroll-debian-admin.py"
       env:
-        VM_NAME: ${{ parameters.request.vm_name }}
         VM_IP: $(PROVISIONED_VM_IP)
-        VM_UUID: $(PROVISIONED_VM_UUID)
+        DEBIAN_ADMIN_PASSWORD: $(DEBIAN_ADMIN_PASSWORD)
 
     - task: Bash@3
       displayName: 'Update Jira with VM details'
@@ -127,9 +120,6 @@ stages:
         VM_HOSTNAME: ${{ parameters.request.vm_hostname }}
         VM_NAME_PARAMETER: ${{ parameters.request.vm_name }}
         VM_OS: ${{ parameters.request.vm_os }}
-        ${{ if eq(parameters.request.vm_os, 'Debian 13') }}:
-          VAULT_TENANT_ID: $(LAB_VAULT_TENANT)
-          VAULT_SUBSCRIPTION_ID: $(LAB_VAULT_SUBSCRIPTION)
         PROVISIONED_VM_IP: $(PROVISIONED_VM_IP)
 
     # Resolve only after VM readiness and the Jira comment succeed.
