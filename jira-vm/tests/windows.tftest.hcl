@@ -1,5 +1,5 @@
 # Read-only vCenter inventory check. No clone or domain join.
-run "windows_local_storage" {
+run "windows_shared_storage" {
   command = plan
   variables {
     vm_os       = "Windows Server 2022"
@@ -11,6 +11,8 @@ run "windows_local_storage" {
   }
   assert {
     condition = (
+      length(data.vsphere_host.local) == 0 &&
+      data.vsphere_datastore.datastore.name == "NFS-Shared-DS02" &&
       local.selected_template.guest_id == "windows2019srvNext_64Guest" &&
       local.selected_template.scsi_type == "lsilogic-sas" &&
       local.selected_template.disks[0].size == 60 &&

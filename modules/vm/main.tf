@@ -434,6 +434,8 @@ resource "vsphere_virtual_machine" "vm" {
             }
           ]
           runcmd = [
+            # Keep DHCPv4 across reboots on ifupdown guests without a DHCPv6 client.
+            ["sh", "-ec", "f=/etc/network/interfaces.d/50-cloud-init; if grep -qx 'iface ens192 inet dhcp' \"$f\" && grep -qx 'iface ens192 inet6 dhcp' \"$f\"; then sed -i '/^iface ens192 inet6 dhcp$/d' \"$f\"; echo 'network: {config: disabled}' > /etc/cloud/cloud.cfg.d/99-lab-preserve-dhcp.cfg; fi"],
             ["sed", "-i", "s/After=cloud-final.service/After=cloud-init-network.service/", "/etc/systemd/system/guest-hostkey.service"],
             ["systemctl", "daemon-reload"],
             ["systemctl", "start", "guest-hostkey.service"],

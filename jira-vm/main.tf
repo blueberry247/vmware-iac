@@ -49,12 +49,13 @@ data "vsphere_compute_cluster" "cluster" {
 }
 
 data "vsphere_datastore" "datastore" {
-  name          = var.vm_datastore
+  name          = local.datastore_name
   datacenter_id = data.vsphere_datacenter.dc.id
 }
 
 data "vsphere_host" "local" {
-  name          = local.storage_hosts[var.vm_datastore]
+  count         = var.vm_datastore_id == null && contains(keys(local.storage_hosts), local.datastore_name) ? 1 : 0
+  name          = local.storage_hosts[local.datastore_name]
   datacenter_id = data.vsphere_datacenter.dc.id
 }
 
@@ -118,7 +119,7 @@ module "vm" {
 
   # Existing vSphere infrastructure
   resource_pool_id = data.vsphere_compute_cluster.cluster.resource_pool_id
-  host_system_id   = var.vm_datastore_id == null ? data.vsphere_host.local.id : null
+  host_system_id   = one(data.vsphere_host.local[*].id)
   datastore_id     = local.selected_datastore_id
   network_id       = data.vsphere_network.network.id
 
@@ -149,5 +150,6 @@ locals {
   ) : data.vsphere_virtual_machine.template[0]
 
   # Select the correct datastore
+  datastore_name        = coalesce(var.vm_datastore, local.is_windows ? "NFS-Shared-DS02" : "NFS-Shared-DS01")
   selected_datastore_id = coalesce(var.vm_datastore_id, data.vsphere_datastore.datastore.id)
 }

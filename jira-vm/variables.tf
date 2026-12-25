@@ -49,9 +49,13 @@ variable "vm_network" {
 }
 
 variable "vm_datastore" {
-  description = "Local datastore for new Jira requests"
+  description = "Optional datastore override. Defaults to shared DS01 for Debian and DS02 for Windows."
   type        = string
-  default     = "ESXi-03-Local-DS01"
+  default     = null
+  validation {
+    condition     = var.vm_datastore == null || contains(["NFS-Shared-DS01", "NFS-Shared-DS02", "ESXi-01-Local-DS01", "ESXi-02-Local-DS01", "ESXi-03-Local-DS01"], var.vm_datastore)
+    error_message = "Choose a configured shared or local datastore."
+  }
 }
 
 variable "vm_datastore_id" {
